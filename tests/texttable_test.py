@@ -829,6 +829,26 @@ a,b, c, d  # Trim comment
     self.assertEqual(['lorem', 'ipsum', 'dolor'], table[2].values)
     self.assertEqual(['ut', 'enim', 'ad'], table[3].values)
 
+    # Numbers sort numerically and before text in the same column.
+    table = texttable.TextTable()
+    table.header = ('Col1', 'Col2')
+    table.Append(('eth0', 'auto'))
+    table.Append(('eth0', '9000'))
+    table.Append(('eth0', '1500'))
+    table.sort()
+    self.assertEqual(['eth0', '1500'], table[1].values)
+    self.assertEqual(['eth0', '9000'], table[2].values)
+    self.assertEqual(['eth0', 'auto'], table[3].values)
+
+    # List values.
+    table = texttable.TextTable()
+    table.header = ('Col1', 'Col2')
+    table.Append(('eth0', ['b']))
+    table.Append(('eth0', ['a']))
+    table.sort()
+    self.assertEqual(['eth0', ['a']], table[1].values)
+    self.assertEqual(['eth0', ['b']], table[2].values)
+
     # Test with different key
     table = MakeTable()
     table.sort(key=lambda x: x['Col2'])
