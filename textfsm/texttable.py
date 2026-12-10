@@ -437,11 +437,13 @@ class TextTable(object):
       """Default key func is to create a list of all fields."""
       result = []
       for key in self.header:
-        # Try sorting as numerical value if possible.
+        # Try sorting as numerical value if possible. Numbers sort before
+        # other values so that mixed columns (e.g. '1500' and 'auto') and
+        # List values can still be compared.
         try:
-          result.append(float(value[key]))
-        except ValueError:
-          result.append(value[key])
+          result.append((0, float(value[key])))
+        except (TypeError, ValueError):
+          result.append((1, value[key]))
       return result
 
     key = key or _DefaultKey
