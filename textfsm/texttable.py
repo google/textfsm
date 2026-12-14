@@ -500,15 +500,25 @@ class TextTable(object):
           row1[column] = row2[column]
       return
 
+    def _freeze(val):
+      if isinstance(val, list):
+        return tuple(_freeze(v) for v in val)
+      if isinstance(val, dict):
+        return tuple(sorted((k, _freeze(v)) for k, v in val.items()))
+      return val
+
+    key_cols = tuple(keys)
+    key_index = {}
+    for row2 in table:
+      key = tuple(_freeze(row2[k]) for k in key_cols)
+      if key not in key_index:
+        key_index[key] = row2
+
     for row1 in self:
-      for row2 in table:
-        for k in keys:
-          if row1[k] != row2[k]:
-            break
-        else:
-          for column in extend_with:
-            row1[column] = row2[column]
-          break
+      row2 = key_index.get(tuple(_freeze(row1[k]) for k in key_cols))
+      if row2 is not None:
+        for column in extend_with:
+          row1[column] = row2[column]
 
   def Remove(self, row):
     """Removes a row from the table.
