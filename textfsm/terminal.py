@@ -141,10 +141,10 @@ except (ImportError, ModuleNotFoundError):
   # If we are on MS Windows then try using msvcrt library instead.
   import msvcrt
   def _MSGetChar() -> str:
-    ch = msvcrt.getch()                                                         # type: ignore
+    ch = msvcrt.getwch()                                                        # type: ignore
       # Also support arrow key shortcuts (escape + 2 chars)
     if ord(ch) == 27:
-      ch += msvcrt.getch()                                                      # type: ignore
+      ch += msvcrt.getwch()                                                     # type: ignore
     return ch
   _GetChar = _MSGetChar
 
