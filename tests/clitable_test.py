@@ -181,6 +181,21 @@ class UnitTestCliTable(unittest.TestCase):
                       attributes={'Command': 'sh vers'},
                       templates='clitable_templateB:clitable_bogus')
 
+  def testParseWithTemplateList(self):
+    """Tests that the templates can be given as a list of names."""
+    self.clitable.ParseCmd(self.input_data,
+                           attributes={'Command': 'sh vers'},
+                           templates=['clitable_templateB'])
+    self.assertEqual(
+        self.clitable.table, 'Col1, Col4\na, b\nd, e\n')
+    self.clitable.ParseCmd(self.input_data,
+                           attributes={'Command': 'sh vers'},
+                           templates=['clitable_templateB',
+                                      'clitable_templateA'])
+    self.assertEqual(
+        self.clitable.table,
+        'Col1, Col4, Col2, Col3\na, b, b, c\nd, e, e, f\n')
+
   def testRequireCols(self):
     """Tests that CliTable expects a 'Template' row to be present."""
     self.assertRaises(clitable.CliTableError, clitable.CliTable,

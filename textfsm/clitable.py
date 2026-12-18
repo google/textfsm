@@ -228,9 +228,12 @@ class CliTable(texttable.TextTable):
       raise CliTableError("Index file does not have 'Template' column.")
 
   def _TemplateNamesToFiles(self, template_str):
-    """Parses a string of templates into a list of file handles."""
+    """Parses a string or a list of templates into a list of file handles."""
 
-    template_list = template_str.split(':')
+    if isinstance(template_str, str):
+      template_list = template_str.split(':')
+    else:
+      template_list = list(template_str)
     template_files = []
     try:
       for tmplt in template_list:
@@ -251,7 +254,8 @@ class CliTable(texttable.TextTable):
     Args:
       cmd_input: String, Device/command response.
       attributes: Dict, attribute that further refine matching template.
-      templates: String list of templates to parse with. If None, uses index
+      templates: Template names to parse with, either as a list or as a single
+        string with the names separated by ':'. If None, uses index
 
     Raises:
       CliTableError: A template was not found for the given command.
