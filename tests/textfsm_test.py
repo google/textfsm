@@ -547,6 +547,82 @@ class UnitTestFSM(unittest.TestCase):
     result = t.ParseText(data)
     self.assertListEqual(result, [['one', 'two'], ['one', 'two']])
 
+  def testParseTextStream(self):
+    template = (
+        'Value Required item (.*)\nValue Filldown group (.*)\n\n'
+        'Start\n  ^group: $group -> Record\n  ^item: $item -> Record\n'
+    )
+    t = textfsm.TextFSM(io.StringIO(template))
+    rows = []
+
+    def lines():
+      yield 'group: A\r\n'
+      yield 'item: first  \r\n'
+      self.assertEqual(rows, [['first  ', 'A']])
+      yield 'item: last'
+
+    t.ParseTextStream(lines(), rows.append)
+    self.assertEqual(rows, [['first  ', 'A'], ['last', 'A']])
+    self.assertEqual(t._result, [])
+
+  def testParseTextStreamContinueAndEnd(self):
+    template = (
+        'Value word (\\w+)\n\nStart\n'
+        '  ^$word -> Continue.Record\n  ^\\w+ $word -> Record End\n'
+    )
+    t = textfsm.TextFSM(io.StringIO(template))
+    stream = io.StringIO('one two\nuntouched\n')
+    rows = []
+    t.ParseTextStream(stream, rows.append)
+    self.assertEqual(rows, [['one'], ['two']])
+    self.assertEqual(stream.readline(), 'untouched\n')
+
+  def testParseTextStreamEOF(self):
+    template = 'Value List item (.*)\n\nStart\n  ^$item\n'
+    t = textfsm.TextFSM(io.StringIO(template))
+    rows = []
+    t.ParseTextStream(io.StringIO('one\n'), rows.append, eof=False)
+    self.assertEqual(rows, [])
+    t.ParseTextStream(io.StringIO('two\n'), rows.append)
+    self.assertEqual(rows, [[['one', 'two']]])
+
+    t = textfsm.TextFSM(io.StringIO(template + '\nEOF\n'))
+    rows = []
+    t.ParseTextStream(io.StringIO('one\n'), rows.append)
+    self.assertEqual(rows, [])
+
+  def testParseTextStreamRejectsFillupBeforeReading(self):
+    template = 'Value Fillup item (.*)\n\nStart\n  ^$item -> Record\n'
+    t = textfsm.TextFSM(io.StringIO(template))
+    stream = io.StringIO('one\n')
+    with self.assertRaisesRegex(textfsm.TextFSMError, 'Fillup'):
+      t.ParseTextStream(stream, self.fail)
+    self.assertEqual(stream.tell(), 0)
+
+  def testParseTextStreamCallbackError(self):
+    template = 'Value item (.*)\n\nStart\n  ^$item -> Record\n'
+    t = textfsm.TextFSM(io.StringIO(template))
+    stream = io.StringIO('one\ntwo\n')
+
+    def stop(row):
+      raise RuntimeError(row[0])
+
+    with self.assertRaisesRegex(RuntimeError, 'one'):
+      t.ParseTextStream(stream, stop)
+    self.assertEqual(stream.readline(), 'two\n')
+    t.Reset()
+    self.assertEqual(t.ParseText('three'), [['three']])
+
+  def testParseTextStreamArguments(self):
+    template = 'Value item (.*)\n\nStart\n  ^$item -> Record\n'
+    t = textfsm.TextFSM(io.StringIO(template))
+    with self.assertRaises(TypeError):
+      t.ParseTextStream('one\ntwo', self.fail)
+    stream = io.StringIO('one\n')
+    with self.assertRaises(TypeError):
+      t.ParseTextStream(stream, None)
+    self.assertEqual(stream.tell(), 0)
+
   def testParseTextToDicts(self):
 
     # Trivial FSM, no records produced.

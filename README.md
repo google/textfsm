@@ -22,6 +22,22 @@ licence for the benefit of the wider community.
 
 [**See documentation for more details.**](https://github.com/google/textfsm/wiki/TextFSM)
 
+Parsing large files
+-------------------
+To process a text file one line at a time without keeping all the rows in
+memory, pass a callback to `ParseTextStream`:
+
+```python
+import textfsm
+
+with open('template') as template, open('output.txt') as output:
+    parser = textfsm.TextFSM(template)
+    parser.ParseTextStream(output, print)
+```
+
+The callback receives each completed row as a list. Use `ParseText` for
+templates with `Fillup`, since a later line can change an earlier row.
+
 Before contributing
 -------------------
 If you are not a Google employee, our lawyers insist that you sign a Contributor

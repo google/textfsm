@@ -643,8 +643,8 @@ class TextFSM(object):
       if value.name == name:
         return value
 
-  def _AppendRecord(self):
-    """Adds current record to result if well formed."""
+  def _AppendRecord(self, on_record):
+    """Passes the current record to on_record if well formed."""
 
     # If no Values then don't output.
     if not self.values:
@@ -671,7 +671,7 @@ class TextFSM(object):
     while None in cur_record:
       cur_record[cur_record.index(None)] = ''
 
-    self._result.append(cur_record)
+    on_record(cur_record)
     self._ClearRecord()
 
   def _Parse(self, template):
@@ -911,21 +911,43 @@ class TextFSM(object):
       List of Lists.
     """
 
-    lines = []
-    if text:
-      lines = text.splitlines()
+    lines = text.splitlines() if text else ()
+    self._ParseLines(lines, self._result.append, eof)
+    return self._result
 
+  def ParseTextStream(self, lines, on_record, eof=True):
+    """Parses a text stream without storing completed records.
+
+    Args:
+      lines: A text file or iterable yielding one line at a time.
+      on_record: A callable accepting each completed row as a list.
+      eof: Set to False to continue parsing with a later call.
+
+    Raises:
+      TypeError: A string was passed instead of lines, or on_record is not
+        callable.
+      TextFSMError: The template uses Fillup, which modifies earlier rows,
+        or an error occurred within the FSM.
+    """
+    if isinstance(lines, (str, bytes)):
+      raise TypeError('Expected a text file or an iterable of lines.')
+    if not callable(on_record):
+      raise TypeError('on_record must be callable.')
+    if self.GetValuesByAttrib('Fillup'):
+      raise TextFSMError('Fillup requires stored rows. Use ParseText instead.')
+    self._ParseLines((line.rstrip('\r\n') for line in lines), on_record, eof)
+
+  def _ParseLines(self, lines, on_record, eof):
+    """Processes lines until a terminal state or the end of the input."""
     for line in lines:
-      self._CheckLine(line)
+      self._CheckLine(line, on_record)
       if self._cur_state_name in ('End', 'EOF'):
         break
 
     if self._cur_state_name != 'End' and 'EOF' not in self.states and eof:
       # Implicit EOF performs Next.Record operation.
       # Suppressed if Null EOF state is instantiated.
-      self._AppendRecord()
-
-    return self._result
+      self._AppendRecord(on_record)
 
   def ParseTextToDicts(self, text, eof=True):
     """Calls ParseText and turns the result into list of dicts.
@@ -953,11 +975,12 @@ class TextFSM(object):
 
     return result_dicts
 
-  def _CheckLine(self, line):
+  def _CheckLine(self, line, on_record):
     """Passes the line through each rule until a match is made.
 
     Args:
       line: A string, the current input line.
+      on_record: Callback for each completed row.
     """
     for rule in self._cur_state:
       matched = self._CheckRule(rule, line)
@@ -967,7 +990,7 @@ class TextFSM(object):
             continue  # Group not part of the matched branch.
           self._AssignVar(matched, name)
 
-        if self._Operations(rule, line):
+        if self._Operations(rule, line, on_record):
           # Not a Continue so check for state transition.
           if rule.new_state:
             if rule.new_state not in ('End', 'EOF'):
@@ -1005,7 +1028,7 @@ class TextFSM(object):
     if self._value is not None:
       self._value.AssignVar(matched.group(value))
 
-  def _Operations(self, rule, line):
+  def _Operations(self, rule, line, on_record):
     """Operators on the data record.
 
     Operators come in two parts and are a '.' separated pair:
@@ -1024,6 +1047,7 @@ class TextFSM(object):
     Args:
       rule: FSMRule object.
       line: A string, the current input line.
+      on_record: Callback for each completed row.
 
     Returns:
       True if state machine should restart state with new line.
@@ -1033,7 +1057,7 @@ class TextFSM(object):
     """
     # First process the Record operators.
     if rule.record_op == 'Record':
-      self._AppendRecord()
+      self._AppendRecord(on_record)
 
     elif rule.record_op == 'Clear':
       # Clear record.
