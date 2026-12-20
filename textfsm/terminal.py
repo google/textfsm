@@ -397,7 +397,8 @@ class Pager(object):
       if self._delay:
         time.sleep(self._delay)
 
-    return (end, end / len(text_list) * 100, total_length)
+    percent = end / total_length * 100 if total_length else 100.0
+    return (end, percent, total_length)
 
   def _WriteOut(self, text: str) -> None:
     """Write text to stdout."""
