@@ -21,6 +21,7 @@ import contextlib
 import io
 import sys
 import unittest
+from unittest import mock
 
 from textfsm import terminal
 
@@ -241,6 +242,13 @@ class PagerTest(unittest.TestCase):
     self.assertEqual(self._output.Show().splitlines()[:-self._prompt_lines],
                      buffer.splitlines())
 
+  @unittest.skipUnless(sys.platform == 'win32', 'msvcrt is Windows only')
+  def testWindowsGetCharReturnsStr(self):
+    import msvcrt  # pylint: disable=g-import-not-at-top
+    with mock.patch.object(msvcrt, 'getwch', return_value='q', create=True), \
+        mock.patch.object(msvcrt, 'getch', return_value=b'q', create=True):
+      self.assertEqual(self._getchar_orig(), 'q')
+  
   def testEmptyText(self):
     self.p = terminal.Pager('')
     self.assertEqual(self.p._Display(0, 2), (0, 100.0, 0))
@@ -248,7 +256,6 @@ class PagerTest(unittest.TestCase):
     self.assertEqual(terminal.StripAnsiText(
         self._output.Show().splitlines()[-self._prompt_lines]),
                      terminal.PROMPT_QUESTION + ' (100%)')
-
 
 
 class UnitTestMain(unittest.TestCase):
