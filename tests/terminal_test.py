@@ -241,6 +241,14 @@ class PagerTest(unittest.TestCase):
     self.assertEqual(self._output.Show().splitlines()[:-self._prompt_lines],
                      buffer.splitlines())
 
+  def testEmptyText(self):
+    self.p = terminal.Pager('')
+    self.assertEqual(self.p._Display(0, 2), (0, 100.0, 0))
+    self.p.Page()
+    self.assertEqual(terminal.StripAnsiText(
+        self._output.Show().splitlines()[-self._prompt_lines]),
+                     terminal.PROMPT_QUESTION + ' (100%)')
+
 
 
 class UnitTestMain(unittest.TestCase):
