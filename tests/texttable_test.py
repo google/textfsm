@@ -407,6 +407,18 @@ a,b, c, d  # Trim comment
     t.Remove(1)
     self.assertFalse(t.size)
 
+  def testDeleteRowOutOfRange(self):
+    t = self.BasicTable()
+    for row in (-1, 0, 3):
+      with self.subTest(row=row):
+        self.assertRaises(texttable.TableError, t.Remove, row)
+        # A rejected row leaves the numbering of the table alone.
+        self.assertEqual(0, t.header.row)
+        self.assertEqual([1, 2], [r.row for r in t])
+    t.Remove(2)
+    self.assertEqual(['1', '2', '3'], t[1].values)
+    self.assertEqual(1, t.size)
+
   def testRowNumberandParent(self):
     t = self.BasicTable()
     t.Append(['10', '20', '30'])
