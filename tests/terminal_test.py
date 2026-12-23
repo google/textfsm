@@ -57,12 +57,20 @@ class TerminalTest(unittest.TestCase):
     self.assertEqual(text, terminal.StripAnsiText(text))
     ansi_text = '\033[5;32;44mansi\033[0m length'
     self.assertEqual(text, terminal.StripAnsiText(ansi_text))
+    # Parameters may be omitted, '\033[m' is the same as '\033[0m'.
+    ansi_text = '\033[32mansi\033[m length'
+    self.assertEqual(text, terminal.StripAnsiText(ansi_text))
+    ansi_text = '\033[;32mansi\033[m length'
+    self.assertEqual(text, terminal.StripAnsiText(ansi_text))
 
   def testEncloseAnsi(self):
     text = 'ansi length'
     self.assertEqual(text, terminal.EncloseAnsiText(text))
     ansi_text = '\033[5;32;44mansi\033[0m length'
     ansi_enclosed = '\001\033[5;32;44m\002ansi\001\033[0m\002 length'
+    self.assertEqual(ansi_enclosed, terminal.EncloseAnsiText(ansi_text))
+    ansi_text = '\033[32mansi\033[m length'
+    ansi_enclosed = '\001\033[32m\002ansi\001\033[m\002 length'
     self.assertEqual(ansi_enclosed, terminal.EncloseAnsiText(ansi_text))
 
   def testLineWrap(self):
@@ -94,6 +102,9 @@ class TerminalTest(unittest.TestCase):
     text6 = 'e line \033[5;32;44mthat\033[0m is too long with ansi'
     text7 = 'e line \033[5;32;44mthat\033[0m\n is too lon\ng with ansi'
     self.assertEqual(text7, terminal.LineWrap(text6, True))
+    # A reset without parameters is not counted either.
+    text8 = '\033[32mone line\033[m th'
+    self.assertEqual(text8, terminal.LineWrap(text8, True))
 
   def testIssue1(self):
     self.assertEqual(10, len(terminal.StripAnsiText('boembabies' '\033[0m')))
