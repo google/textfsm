@@ -468,7 +468,7 @@ class TextTable(object):
   def extend(self, table, keys=None):  # pylint: disable=invalid-name
     """Extends all rows in the texttable.
 
-    The rows are extended with the new columns from the table.
+    Each row gets its own copy of the values in the new columns.
 
     Args:
       table: A texttable, the table to extend this table by.
@@ -497,7 +497,7 @@ class TextTable(object):
     if not keys:
       for row1, row2 in zip(self, table):
         for column in extend_with:
-          row1[column] = row2[column]
+          row1[column] = copy.deepcopy(row2[column])
       return
 
     def _freeze(val):
@@ -518,7 +518,7 @@ class TextTable(object):
       row2 = key_index.get(tuple(_freeze(row1[k]) for k in key_cols))
       if row2 is not None:
         for column in extend_with:
-          row1[column] = row2[column]
+          row1[column] = copy.deepcopy(row2[column])
 
   def Remove(self, row):
     """Removes a row from the table.
