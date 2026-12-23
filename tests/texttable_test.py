@@ -813,6 +813,33 @@ a,b, c, d  # Trim comment
         ' DeviceA  lo0.16384  up     up    127.0.0.1               \n',
         t.FormattedTable(62, columns=['Host', 'Interface', 'Admin', 'Oper', 'Address']))
 
+  def testSortMixedScalarAndListValues(self):
+    table = texttable.TextTable()
+    table.header = ('Port', 'VLAN')
+    for value in (['2'], 'auto', '10', ['10'], '', '2'):
+      table.Append(('eth0', value))
+
+    table.sort()
+    expected = ['2', '10', '', 'auto', ['10'], ['2']]
+    self.assertEqual(expected, [row['VLAN'] for row in table])
+    table.sort(reverse=True)
+    self.assertEqual(expected[::-1], [row['VLAN'] for row in table])
+
+  def testSortAfterPartialKeyedExtend(self):
+    table = texttable.TextTable()
+    table.header = ('ID',)
+    table.Append(('01',))
+    table.Append(('1',))
+    details = texttable.TextTable()
+    details.header = ('ID', 'Addresses')
+    details.Append(('01', ['192.0.2.1']))
+    table.extend(details, keys=['ID'])
+
+    # The IDs match numerically when sorting but only '01' matched the join.
+    table.sort()
+    self.assertEqual(['1', ''], table[1].values)
+    self.assertEqual(['01', ['192.0.2.1']], table[2].values)
+
   def testSortTable(self):
     # pylint: disable=invalid-name
     def MakeTable():
