@@ -860,6 +860,45 @@ class UnitTestFSM(unittest.TestCase):
         ]]),
     )
 
+  def testNestedMatchingWholeValue(self):
+    """Nested groups are taken from the whole value, not from a prefix of it."""
+
+    # The first alternative is a prefix of the second one.
+    tplt = (
+        r'Value List foo ((?P<proto>ip|ipv6)|none)'
+        '\n\nStart\n'
+        r'  ^route\s+${foo}$$'
+    )
+    t = textfsm.TextFSM(io.StringIO(tplt))
+    result = t.ParseText('route ip\nroute ipv6\n')
+    self.assertListEqual(result, [[[{'proto': 'ip'}, {'proto': 'ipv6'}]]])
+
+    # Non-greedy group, followed by an optional one.
+    tplt = (
+        r'Value List foo ((?P<name>\S+?)(?P<unit>\.\d+)?)'
+        '\n\nStart\n'
+        r'  ^interface\s+${foo}$$'
+    )
+    t = textfsm.TextFSM(io.StringIO(tplt))
+    result = t.ParseText('interface ge-0/0/1.100\ninterface lo0\n')
+    self.assertListEqual(
+        result,
+        [[[
+            {'name': 'ge-0/0/1', 'unit': '.100'},
+            {'name': 'lo0', 'unit': None},
+        ]]],
+    )
+
+    # The lookahead can't match the value on its own.
+    tplt = (
+        r'Value List foo ((?P<num>\d+)(?:,(?=\d))?)'
+        '\n\nStart\n'
+        r'  ^${foo}'
+    )
+    t = textfsm.TextFSM(io.StringIO(tplt))
+    result = t.ParseText('1,2\n')
+    self.assertListEqual(result, [[[{'num': '1'}]]])
+
   def testNestedNameConflict(self):
     tplt = (
         # Two nested groups are called "name"

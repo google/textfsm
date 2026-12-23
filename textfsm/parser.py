@@ -186,7 +186,13 @@ class TextFSMOptions(object):
     def OnAssignVar(self):
       # Nested matches will have more than one match group
       if self.value.compiled_regex.groups > 1:
-        match = self.value.compiled_regex.match(self.value.value)
+        # The groups must cover the whole value, as match() alone may stop at
+        # a shorter one. A full match can fail if the regex looks at the text
+        # around the value, which is no longer available here.
+        regex = self.value.compiled_regex
+        match = regex.fullmatch(self.value.value) or regex.match(
+            self.value.value
+        )
       else:
         match = None
       # If the List-value regex has match-groups defined, add the resulting
