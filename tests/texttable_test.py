@@ -527,6 +527,37 @@ a,b, c, d  # Trim comment
     # All Key column Names must be valid.
     self.assertRaises(IndexError, t.extend, ['a', 'list'], ('a', 'bogus'))
 
+  def testExtendRejectsMissingRightKeyWithoutMutation(self):
+    for populated in (False, True):
+      with self.subTest(populated=populated):
+        left = self.BasicTable()
+        right = texttable.TextTable()
+        right.header = ('a', 'Beer')
+        if populated:
+          right.Append(('1', 'Lager'))
+
+        with self.assertRaises(IndexError):
+          left.extend(right, ('a', 'b'))
+        self.assertEqual(['a', 'b', 'c'], left.header.values)
+        self.assertEqual(['1', '2', '3'], left[1].values)
+        self.assertEqual(['10', '20', '30'], left[2].values)
+
+        corrected = texttable.TextTable()
+        corrected.header = ('a', 'b', 'Beer')
+        corrected.Append(('1', '2', 'Lager'))
+        left.extend(corrected, ('a', 'b'))
+        self.assertEqual(['a', 'b', 'c', 'Beer'], left.header.values)
+        self.assertEqual(['1', '2', '3', 'Lager'], left[1].values)
+        self.assertEqual(['10', '20', '30', ''], left[2].values)
+
+  def testExtendRejectsMissingRightKeyWithNoNewColumns(self):
+    left = self.BasicTable()
+    right = texttable.TextTable()
+    right.header = ('b', 'c')
+    with self.assertRaises(IndexError):
+      left.extend(right, ('a',))
+    self.assertEqual(['a', 'b', 'c'], left.header.values)
+
   def testTableWithLabels(self):
     t = self.BasicTable()
     self.assertEqual(
