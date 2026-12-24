@@ -184,21 +184,12 @@ class TextFSMOptions(object):
       self.OnClearAllVar()
 
     def OnAssignVar(self):
-      # Nested matches will have more than one match group
-      if self.value.compiled_regex.groups > 1:
-        # The groups must cover the whole value, as match() alone may stop at
-        # a shorter one. A full match can fail if the regex looks at the text
-        # around the value, which is no longer available here.
-        regex = self.value.compiled_regex
-        match = regex.fullmatch(self.value.value) or regex.match(
-            self.value.value
-        )
-      else:
-        match = None
-      # If the List-value regex has match-groups defined, add the resulting
-      # dict to the list. Otherwise, add the string that was matched
-      if match and match.groupdict():
-        self._value.append(match.groupdict())
+      # If the List-value regex has named match-groups defined, add them as a
+      # dict to the list. Otherwise, add the string that was matched.
+      nested = self.value.compiled_regex.groupindex
+      if nested:
+        match = self.value.match
+        self._value.append({name: match.group(name) for name in nested})
       else:
         self._value.append(self.value.value)
 
@@ -226,7 +217,9 @@ class TextFSMValue(object):
   '(.*) is the regular expression to match in the input data.
 
   Attributes:
-    compiled_regex: (regexp), Compiled regex for nested matching of List values.
+    compiled_regex: (regexp), Compiled regex of List values.
+    match: (regexp.match), The rule's match while OnAssignVar is called, else
+      None. It includes the nested groups of List values.
     max_name_len: (int), maximum character length os a variable name.
     name: (str), Name of the value.
     options: (list), A list of current Value Options.
@@ -245,14 +238,24 @@ class TextFSMValue(object):
     self.options = []
     self.regex = None
     self.value = None
+    self.match = None
     self.fsm = fsm
     self._options_cls = options_class
 
-  def AssignVar(self, value):
-    """Assign a value to this Value."""
+  def AssignVar(self, value, match=None):
+    """Assign a value to this Value.
+
+    Args:
+      value: (str), The matched text.
+      match: (regexp.match), The rule's match, required for List values with
+        nested groups.
+    """
     self.value = value
+    self.match = match
     # Call OnAssignVar on options.
     _ = [option.OnAssignVar() for option in self.options]
+    # Don't keep the match, as it can't be pickled.
+    self.match = None
 
   def ClearVar(self):
     """Clear this Value."""
@@ -1009,7 +1012,7 @@ class TextFSM(object):
     """
     self._value = self._GetValue(value)
     if self._value is not None:
-      self._value.AssignVar(matched.group(value))
+      self._value.AssignVar(matched.group(value), matched)
 
   def _Operations(self, rule, line):
     """Operators on the data record.

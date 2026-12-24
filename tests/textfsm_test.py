@@ -899,6 +899,16 @@ class UnitTestFSM(unittest.TestCase):
     result = t.ParseText('1,2\n')
     self.assertListEqual(result, [[[{'num': '1'}]]])
 
+    # On its own, the value only matches the second alternative.
+    tplt = (
+        r'Value List foo ((?P<a>ip)(?:v(?=6))?|(?P<b>ipv))'
+        '\n\nStart\n'
+        r'  ^${foo}6$$'
+    )
+    t = textfsm.TextFSM(io.StringIO(tplt))
+    result = t.ParseText('ipv6\n')
+    self.assertListEqual(result, [[[{'a': 'ip', 'b': None}]]])
+
   def testNestedNameConflict(self):
     tplt = (
         # Two nested groups are called "name"
