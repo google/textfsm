@@ -749,7 +749,7 @@ class TextTable(object):
         # Convert lists into a string.
         if isinstance(value, list):
           value = ', '.join(value)
-        value = terminal.StripAnsiText(value)
+        value = terminal.StripAnsiText(str(value))
         largest[key] = max(len(value), largest[key])
         smallest[key] = max(self._SmallestColSize(value), smallest[key])
     # pylint: enable=E1103
@@ -826,7 +826,7 @@ class TextTable(object):
     # Find what the total width will be and use this for the ruled lines.
     # Find how many rows are needed for the most wrapped line (row_count).
     for key in _FilteredCols():
-      result_dict[key] = self._TextJustify(key, smallest[key])
+      result_dict[key] = self._TextJustify(str(key), smallest[key])
       if len(result_dict[key]) > row_count:
         row_count = len(result_dict[key])
       total_width += smallest[key]
@@ -928,7 +928,7 @@ class TextTable(object):
       if header in label_list:
         sorted_list.append(header)
 
-    label_str = '# LABEL %s\n' % '.'.join(sorted_list)
+    label_str = '# LABEL %s\n' % '.'.join(map(str, sorted_list))
 
     body = []
     for row in self:
