@@ -840,6 +840,17 @@ a,b, c, d  # Trim comment
     self.assertEqual(['eth0', '9000'], table[2].values)
     self.assertEqual(['eth0', 'auto'], table[3].values)
 
+    # Large integers that a float would round to the same value.
+    table = texttable.TextTable()
+    table.header = ('Col1', 'Col2')
+    table.Append(('eth0', '9007199254740993'))
+    table.Append(('eth0', '9007199254740992'))
+    table.Append(('eth0', '1.5'))
+    table.sort()
+    self.assertEqual(['eth0', '1.5'], table[1].values)
+    self.assertEqual(['eth0', '9007199254740992'], table[2].values)
+    self.assertEqual(['eth0', '9007199254740993'], table[3].values)
+
     # List values.
     table = texttable.TextTable()
     table.header = ('Col1', 'Col2')
