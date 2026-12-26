@@ -35,8 +35,12 @@ with open('template') as template, open('output.txt') as output:
     parser.ParseTextStream(output, print)
 ```
 
-The callback receives each completed row as a list. Use `ParseText` for
-templates with `Fillup`, since a later line can change an earlier row.
+The callback receives each row as a list, in input order. With `Fillup`,
+the parser waits until all Fillup fields in a row are non-empty before
+delivering it. This can buffer the entire input if a field never gets a
+value. Pending rows carry over between chunks with `eof=False` and are
+released at `End`, `EOF`, or the final call with `eof=True`. If the callback
+raises, call `Reset` before reusing the parser. This discards pending rows.
 
 Before contributing
 -------------------

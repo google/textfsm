@@ -25,6 +25,7 @@ parse a specific type of text input, returning a record of values
 for each input entity.
 """
 
+from collections import deque
 import getopt
 import inspect
 import re
@@ -156,7 +157,7 @@ class TextFSMOptions(object):
         value_idx = self.value.fsm.values.index(self.value)
         # Go up the list from the end until we see a filled value.
         # pylint: disable=protected-access
-        for result in reversed(self.value.fsm._result):
+        for result in reversed(self.value.fsm._fillup_records):
           if result[value_idx]:
             # Stop when a record has this column already.
             break
@@ -594,6 +595,12 @@ class TextFSM(object):
     finally:
       template.seek(0)
 
+    self._fillup_indices = tuple(
+        index
+        for index, value in enumerate(self.values)
+        if 'Fillup' in value.OptionNames()
+    )
+
     # Initialise starting data.
     self.Reset()
 
@@ -620,6 +627,8 @@ class TextFSM(object):
 
     # Clear table of results and current record.
     self._result = []
+    self._fillup_records = self._result
+    self._pending = deque()
     self._ClearAllRecord()
 
   @property
@@ -916,7 +925,12 @@ class TextFSM(object):
     return self._result
 
   def ParseTextStream(self, lines, on_record, eof=True):
-    """Parses a text stream without storing completed records.
+    """Parses a text stream, delivering completed records in input order.
+
+    Records with Fillup values are buffered until all Fillup values are
+    non-empty, then emitted oldest first. Unresolved records are released at a
+    terminal state or when eof is True. If the callback raises, call Reset
+    before reusing the parser.
 
     Args:
       lines: A text file or iterable yielding one line at a time.
@@ -926,21 +940,45 @@ class TextFSM(object):
     Raises:
       TypeError: A string was passed instead of lines, or on_record is not
         callable.
-      TextFSMError: The template uses Fillup, which modifies earlier rows,
-        or an error occurred within the FSM.
+      TextFSMError: An error occurred within the FSM.
     """
     if isinstance(lines, (str, bytes)):
       raise TypeError('Expected a text file or an iterable of lines.')
     if not callable(on_record):
       raise TypeError('on_record must be callable.')
-    if self.GetValuesByAttrib('Fillup'):
-      raise TextFSMError('Fillup requires stored rows. Use ParseText instead.')
-    self._ParseLines((line.rstrip('\r\n') for line in lines), on_record, eof)
+    # A previous chunk may have terminated the FSM. Still allow implicit EOF
+    # to save a pending record, without reading from the next chunk.
+    if self._cur_state_name in ('End', 'EOF'):
+      lines = ()
+    lines = (line.rstrip('\r\n') for line in lines)
+    if not self._fillup_indices:
+      self._ParseLines(lines, on_record, eof)
+      return
 
-  def _ParseLines(self, lines, on_record, eof):
+    def flush(final=False):
+      # Fillup stops at a non-empty cell. Only the ready prefix can be
+      # delivered without reordering records or exposing later mutations.
+      while self._pending:
+        row = self._pending[0]
+        if not final and not all(row[i] for i in self._fillup_indices):
+          break
+        on_record(row)
+        self._pending.popleft()
+
+    self._fillup_records = self._pending
+    try:
+      # An assignment can complete older rows even without a Record action.
+      self._ParseLines(lines, self._pending.append, eof, flush)
+      flush(eof or self._cur_state_name in ('End', 'EOF'))
+    finally:
+      self._fillup_records = self._result
+
+  def _ParseLines(self, lines, on_record, eof, after_line=None):
     """Processes lines until a terminal state or the end of the input."""
     for line in lines:
       self._CheckLine(line, on_record)
+      if after_line:
+        after_line()
       if self._cur_state_name in ('End', 'EOF'):
         break
 

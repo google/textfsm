@@ -591,13 +591,104 @@ class UnitTestFSM(unittest.TestCase):
     t.ParseTextStream(io.StringIO('one\n'), rows.append)
     self.assertEqual(rows, [])
 
-  def testParseTextStreamRejectsFillupBeforeReading(self):
-    template = 'Value Fillup item (.*)\n\nStart\n  ^$item -> Record\n'
+  def testParseTextStreamResumedAfterTerminalState(self):
+    for action in ('Record End', 'Record EOF', 'EOF'):
+      with self.subTest(action=action):
+        template = 'Value word (\\w+)\n\nStart\n  ^$word -> %s\n' % action
+        t = textfsm.TextFSM(io.StringIO(template))
+        rows = []
+        t.ParseTextStream(['one\n'], rows.append, eof=False)
+        self.assertEqual(rows, [] if action == 'EOF' else [['one']])
+        rest = io.StringIO('two\nthree\n')
+        t.ParseTextStream(rest, rows.append)
+        self.assertEqual(rows, [['one']])
+        self.assertEqual(rest.read(), 'two\nthree\n')
+
+  def testParseTextStreamFillupPartialAndMultipleValues(self):
+    template = (
+        'Value item (\\d+)\nValue Fillup left (.*)\n'
+        'Value Fillup right (.*)\n\nStart\n'
+        '  ^row: $item -> Record\n  ^left: $left\n  ^right: $right\n\n'
+        'EOF\n'
+    )
     t = textfsm.TextFSM(io.StringIO(template))
-    stream = io.StringIO('one\n')
-    with self.assertRaisesRegex(textfsm.TextFSMError, 'Fillup'):
-      t.ParseTextStream(stream, self.fail)
-    self.assertEqual(stream.tell(), 0)
+    rows = []
+
+    t.ParseTextStream(
+        io.StringIO('row: 1\nrow: 2\nleft: \nleft: A\n'),
+        rows.append,
+        eof=False,
+    )
+    self.assertEqual(rows, [])
+
+    def lines():
+      yield 'right: B\n'
+      self.assertEqual(rows, [['1', 'A', 'B'], ['2', 'A', 'B']])
+      yield 'left: C\n'
+      yield 'right: D\n'
+
+    t.ParseTextStream(lines(), rows.append, eof=False)
+    self.assertEqual(rows, [['1', 'A', 'B'], ['2', 'A', 'B']])
+
+  def testParseTextStreamFillupFinalReleaseAndTerminalStates(self):
+    template = (
+        'Value item (.*)\nValue Fillup label (.*)\n\nStart\n'
+        '  ^row: $item -> Record\n'
+    )
+    t = textfsm.TextFSM(io.StringIO(template + '\nEOF\n'))
+    rows = []
+    t.ParseTextStream(
+        io.StringIO('row: one\nrow: two\n'), rows.append, eof=False
+    )
+    self.assertEqual(rows, [])
+    t.ParseTextStream((), rows.append)
+    self.assertEqual(rows, [['one', ''], ['two', '']])
+
+    for terminal, eof_state in (('End', ''), ('EOF', '\nEOF\n')):
+      with self.subTest(terminal=terminal):
+        template = (
+            'Value item (.*)\nValue Fillup label (.*)\n\nStart\n'
+            '  ^row: $item -> Record\n'
+            '  ^finish -> %s\n' % terminal
+        )
+        t = textfsm.TextFSM(io.StringIO(template + eof_state))
+        rows = []
+        t.ParseTextStream(['row: one\n', 'finish\n'], rows.append, eof=False)
+        self.assertEqual(rows, [['one', '']])
+        rest = io.StringIO('row: two\n')
+        t.ParseTextStream(rest, rows.append)
+        self.assertEqual(rest.tell(), 0)
+        self.assertEqual(rows, [['one', '']])
+
+  def testParseTextStreamFillupCallbackErrorAndReset(self):
+    template = (
+        'Value item (.*)\nValue Fillup label (.*)\n\nStart\n'
+        '  ^row: $item -> Record\n\nEOF\n'
+    )
+    t = textfsm.TextFSM(io.StringIO(template))
+    t.ParseTextStream(io.StringIO('row: old\n'), self.fail, eof=False)
+
+    def stop(row):
+      raise RuntimeError(row[0])
+
+    with self.assertRaisesRegex(RuntimeError, 'old'):
+      t.ParseTextStream(['row: discarded\n'], stop)
+    t.Reset()
+    rows = []
+    t.ParseTextStream(io.StringIO('row: new\n'), rows.append)
+    self.assertEqual(rows, [['new', '']])
+
+  def testParseTextStreamFillupDoesNotModifyParseTextResults(self):
+    template = (
+        'Value item (.*)\nValue Fillup label (.*)\n\nStart\n'
+        '  ^row: $item -> Record\n  ^label: $label\n\nEOF\n'
+    )
+    t = textfsm.TextFSM(io.StringIO(template))
+    result = t.ParseText('row: stored\n', eof=False)
+    self.assertEqual(result, [['stored', '']])
+
+    t.ParseTextStream(io.StringIO('label: later\n'), self.fail, eof=False)
+    self.assertEqual(result, [['stored', '']])
 
   def testParseTextStreamCallbackError(self):
     template = 'Value item (.*)\n\nStart\n  ^$item -> Record\n'
