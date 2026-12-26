@@ -18,6 +18,7 @@
 """Unittest for terminal module."""
 
 import contextlib
+import importlib
 import io
 import sys
 import unittest
@@ -266,6 +267,48 @@ class UnitTestMain(unittest.TestCase):
       self.assertEqual(0, terminal.main(['terminal', '--help']))
     self.assertIn('terminal [--help] [--size] [--nodelay] [input_file]',
                   out.getvalue())
+
+
+class PosixGetCharTest(unittest.TestCase):
+
+  def _mock_posix_terminal(self):
+    fake_termios = mock.MagicMock(TCSADRAIN=1)
+    fake_tty = mock.MagicMock()
+    had_termios = hasattr(terminal, 'termios')
+    had_tty = hasattr(terminal, 'tty')
+
+    def _restore_terminal():
+      if not had_termios and hasattr(terminal, 'termios'):
+        delattr(terminal, 'termios')
+      if not had_tty and hasattr(terminal, 'tty'):
+        delattr(terminal, 'tty')
+      importlib.reload(terminal)
+
+    self.addCleanup(_restore_terminal)
+    return {'termios': fake_termios, 'tty': fake_tty}
+
+  def testPosixGetCharDoesNotCloseStdinFallback(self):
+    fake_stdin = mock.MagicMock()
+    fake_stdin.fileno.return_value = 0
+    fake_stdin.read.return_value = 'q'
+
+    with mock.patch.dict(sys.modules, self._mock_posix_terminal()):
+      importlib.reload(terminal)
+      with mock.patch('builtins.open', side_effect=OSError('no tty')), \
+          mock.patch.object(sys, 'stdin', fake_stdin):
+        self.assertEqual(terminal._GetChar(), 'q')
+      fake_stdin.close.assert_not_called()
+
+  def testPosixGetCharClosesOpenedTty(self):
+    fake_tty_file = mock.MagicMock()
+    fake_tty_file.fileno.return_value = 3
+    fake_tty_file.read.return_value = 'n'
+
+    with mock.patch.dict(sys.modules, self._mock_posix_terminal()):
+      importlib.reload(terminal)
+      with mock.patch('builtins.open', return_value=fake_tty_file):
+        self.assertEqual(terminal._GetChar(), 'n')
+      fake_tty_file.close.assert_called_once()
 
 
 if __name__ == '__main__':
