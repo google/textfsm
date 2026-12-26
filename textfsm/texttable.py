@@ -440,11 +440,16 @@ class TextTable(object):
         # Try sorting as numerical value if possible. Numbers sort before
         # other values so that mixed columns (e.g. '1500' and 'auto') and
         # List values can still be compared.
-        # Integers are kept exact, a float can't tell large counters apart.
+        # Integers and integer strings are kept exact, a float can't tell
+        # large counters apart. Native floats set on a row stay as floats.
         try:
-          try:
-            number = int(value[key])
-          except ValueError:
+          number = None
+          if isinstance(value[key], (str, int)):
+            try:
+              number = int(value[key])
+            except ValueError:
+              pass
+          if number is None:
             number = float(value[key])
           result.append((0, number))
         except (TypeError, ValueError):
