@@ -1085,7 +1085,7 @@ class TextFSM(object):
     return result
 
 
-def main(argv=None):
+def _Main(argv=None):
   """Validate text parsed with FSM or validate an FSM via command line."""
 
   if argv is None:
@@ -1140,13 +1140,18 @@ def main(argv=None):
       print('Data match!')
 
 
-if __name__ == '__main__':
+def main(argv=None):
+  """Run the command line, report errors on stderr and return the exit code."""
   try:
-    sys.exit(main())
+    return _Main(argv)
   except UsageError as err:
     print(err, file=sys.stderr)
     print('For help use --help', file=sys.stderr)
-    sys.exit(2)
+    return 2
   except (IOError, TextFSMError, TextFSMTemplateError) as err:
     print(err, file=sys.stderr)
-    sys.exit(2)
+    return 2
+
+
+if __name__ == '__main__':
+  sys.exit(main())
