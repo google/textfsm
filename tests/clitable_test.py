@@ -295,6 +295,25 @@ class UnitTestCliTable(unittest.TestCase):
     """Tests copying of clitable object."""
     copy.deepcopy(self.clitable)
 
+  def testDerivedTablesKeepSuperKey(self):
+    """Tests that tables made from a clitable have their own copy of its key."""
+    self.clitable.header = ('Col1', 'Col2')
+    self.clitable.Append(('a', 'b'))
+    self.clitable.AddKeys(['Col2'])
+
+    for name, derive in (
+        ('copy', copy.copy),
+        ('filter', lambda table: table.Filter()),
+        ('map', lambda table: table.Map(lambda row: row)),
+        ('add', lambda table: table + table),
+    ):
+      with self.subTest(name):
+        derived = derive(self.clitable)
+        self.assertEqual(derived.superkey, ['Col2'])
+        self.assertTrue(derived.LabelValueTable().startswith('# LABEL Col2\n'))
+        derived.AddKeys(['Col1'])
+        self.assertEqual(self.clitable.superkey, ['Col2'])
+
 
 if __name__ == '__main__':
   unittest.main()

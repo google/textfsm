@@ -365,12 +365,17 @@ class TextTable(object):
 
     return new_table
 
-  def __copy__(self):
-    """Copy table instance."""
-
+  def _NewTable(self):
+    """Returns an empty table with the same header as this one."""
     new_table = self.__class__()
     # pylint: disable=protected-access
     new_table._table = [copy.deepcopy(self.header)]
+    return new_table
+
+  def __copy__(self):
+    """Copy table instance."""
+
+    new_table = self._NewTable()
     for row in self[1:]:
       new_table.Append(row)
     return new_table
@@ -392,9 +397,7 @@ class TextTable(object):
     if function is None:
       function = lambda row: bool(flat(row.values))
 
-    new_table = self.__class__()
-    # pylint: disable=protected-access
-    new_table._table = [copy.deepcopy(self.header)]
+    new_table = self._NewTable()
     for row in self:
       if function(row):
         new_table.Append(row)
@@ -413,9 +416,7 @@ class TextTable(object):
       TableError: When transform is not invalid row entry. The transform
                   must be compatible with Append().
     """
-    new_table = self.__class__()
-    # pylint: disable=protected-access
-    new_table._table = [copy.deepcopy(self.header)]
+    new_table = self._NewTable()
     for row in self:
       filtered_row = function(row)
       if filtered_row:

@@ -347,6 +347,12 @@ class CliTable(texttable.TextTable):
     word = str(match.group())[2:-2]
     return '(' + ('(').join(word) + ')?' * len(word)
 
+  def _NewTable(self):
+    """Returns an empty table with the same header and superkey."""
+    new_table = super(CliTable, self)._NewTable()
+    new_table._keys = set(self._keys)  # pylint: disable=protected-access
+    return new_table
+
   def LabelValueTable(self, keys=None):
     """Return LabelValue with FSM derived keys."""
     keys = keys or self.superkey
