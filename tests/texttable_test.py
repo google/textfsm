@@ -101,6 +101,16 @@ class UnitTestRow(unittest.TestCase):
     self.assertFalse(self.row == row)
     self.assertTrue(self.row != row)
 
+    # Order and repeated values count in a list cell, the row number does not.
+    self.row['c'] = ['red', 'blue']
+    row = copy.deepcopy(self.row)
+    row.row = 2
+    self.assertTrue(self.row == row)
+    row['c'] = ['blue', 'red']
+    self.assertFalse(self.row == row)
+    row['c'] = ['red', 'blue', 'blue']
+    self.assertFalse(self.row == row)
+
   def testRowPublicMethods(self):
     self.row.header = ('x', 'y', 'z')
     # Header should be set, values initialised to None.
