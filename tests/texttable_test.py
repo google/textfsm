@@ -85,6 +85,22 @@ class UnitTestRow(unittest.TestCase):
     # Iteration.
     self.assertEqual(['one', 'Two', 'three'], list(row))
 
+  def testRowEquality(self):
+    row = copy.deepcopy(self.row)
+    self.assertTrue(self.row == row)
+    self.assertFalse(self.row != row)
+
+    # Same header, different values.
+    row['c'] = '4'
+    self.assertFalse(self.row == row)
+    self.assertTrue(self.row != row)
+
+    # Same values, different header.
+    row['c'] = '3'
+    row.header = ('a', 'b', 'd')
+    self.assertFalse(self.row == row)
+    self.assertTrue(self.row != row)
+
   def testRowPublicMethods(self):
     self.row.header = ('x', 'y', 'z')
     # Header should be set, values initialised to None.
