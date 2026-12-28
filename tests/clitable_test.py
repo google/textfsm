@@ -297,8 +297,12 @@ class UnitTestCliTable(unittest.TestCase):
 
   def testDerivedTablesKeepSuperKey(self):
     """Tests that tables made from a clitable have their own copy of its key."""
-    self.clitable.header = ('Col1', 'Col2')
-    self.clitable.Append(('a', 'b'))
+    self.clitable.header = ('Col1', 'Col2', 'Col3')
+    self.clitable.Append(('a', 'west', '1'))
+    self.clitable.Append(('z', 'east', '2'))
+    self.clitable.Append(('m', 'east', '1'))
+    # The superkey follows the header order, not the order keys are added in.
+    self.clitable.AddKeys(['Col3'])
     self.clitable.AddKeys(['Col2'])
 
     for name, derive in (
@@ -309,10 +313,15 @@ class UnitTestCliTable(unittest.TestCase):
     ):
       with self.subTest(name):
         derived = derive(self.clitable)
-        self.assertEqual(derived.superkey, ['Col2'])
-        self.assertTrue(derived.LabelValueTable().startswith('# LABEL Col2\n'))
+        self.assertEqual(derived.superkey, ['Col2', 'Col3'])
+        self.assertTrue(
+            derived.LabelValueTable().startswith('# LABEL Col2.Col3\n'))
+        derived.sort()
+        # 'add' holds every row twice.
+        order = list(dict.fromkeys(row['Col1'] for row in derived))
+        self.assertEqual(order, ['m', 'z', 'a'])
         derived.AddKeys(['Col1'])
-        self.assertEqual(self.clitable.superkey, ['Col2'])
+        self.assertEqual(self.clitable.superkey, ['Col2', 'Col3'])
 
 
 if __name__ == '__main__':
