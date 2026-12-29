@@ -133,7 +133,7 @@ try:
         ch += read_tty.read(2)
     finally:
       termios.tcsetattr(fd, termios.TCSADRAIN, old)
-      if '_tty' != sys.stdin:
+      if read_tty is not sys.stdin:
         read_tty.close()
     return ch
   _GetChar = _PosixGetChar
