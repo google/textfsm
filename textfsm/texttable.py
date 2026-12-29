@@ -102,6 +102,15 @@ class Row(dict):
   def __contains__(self, value):
     return value in self._values
 
+  def __eq__(self, other):
+    # The data is not in the underlying dict, so dict.__eq__ does not see it.
+    if not isinstance(other, Row):
+      return NotImplemented
+    return self._keys == other._keys and self._values == other._values
+
+  # dict.__ne__ does not use __eq__, object.__ne__ does.
+  __ne__ = object.__ne__
+
   def __setitem__(self, column, value):
     for i in range(len(self)):
       if self._keys[i] == column:
