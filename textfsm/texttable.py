@@ -482,6 +482,10 @@ class TextTable(object):
       for k in keys:
         if k not in self._Header():
           raise IndexError("Unknown key: '%s'" % k)
+      # Validate both headers before adding any columns to the left table.
+      for k in keys:
+        if k not in table.header:
+          raise IndexError("Unknown key: '%s'" % k)
 
     extend_with = []
     for column in table.header:
