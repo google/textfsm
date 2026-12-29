@@ -783,6 +783,28 @@ a,b, c, d  # Trim comment
         ' breaks                                 \n',
         t.FormattedTable(40))
 
+  def testFormattedTableHonorsWidthAcrossColumns(self):
+    t = texttable.TextTable()
+    t.header = ('A', 'B', 'C')
+    t.Append(('a b c', 'd e f', 'g h i'))
+    for width in range(9, 22):
+      with self.subTest(width=width):
+        lines = t.FormattedTable(width=width).splitlines()
+        self.assertEqual({width}, {len(line) for line in lines})
+        self.assertCountEqual(list('abcdefghi'), ''.join(lines[2:]).split())
+
+  def testFormattedTableReservesSpaceForLongWords(self):
+    t = texttable.TextTable()
+    t.header = ('A', 'B')
+    t.Append(('x y', 'a' * 97 + ' b'))
+    lines = t.FormattedTable(width=102).splitlines()
+    self.assertEqual({102}, {len(line) for line in lines})
+    self.assertCountEqual(['x', 'y', 'a' * 97, 'b'], ''.join(lines[2:]).split())
+    with self.assertRaises(texttable.TableError):
+      t.FormattedTable(width=101)
+    forced = t.FormattedTable(101, force_display=True).splitlines()
+    self.assertEqual({102}, {len(line) for line in forced})
+
   def testFormattedTable2(self):
     t = texttable.TextTable()
     t.header = ('Host', 'Interface', 'Admin', 'Oper', 'Proto', 'Address')

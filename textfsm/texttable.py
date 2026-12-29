@@ -773,51 +773,35 @@ class TextTable(object):
     if min_total_width > width and not force_display:
       raise TableError('Width too narrow to display table.')
 
-    # We have some columns that may need wrapping over several lines.
-    if multi_word:
-      # Find how much space is left over for the wrapped columns to use.
-      # Also find how much space we would need if they were not wrapped.
-      # These are 'spare_width' and 'desired_width' respectively.
-      desired_width = 0
-      spare_width = width - min_total_width
-      for key in multi_word:
-        spare_width += smallest[key]
-        desired_width += largest[key]
+    if width >= sum(largest.values()):
+      smallest = largest
+    elif multi_word and width > min_total_width:
+      # Single-word columns keep their full width. Divide the remaining space
+      # among the wrapped columns in proportion to their unwrapped widths.
+      available = width - min_total_width + sum(smallest[k] for k in multi_word)
+      while multi_word:
+        desired = sum(largest[k] for k in multi_word)
+        # Lock columns whose share cannot fit their longest word, then
+        # redistribute the remaining width among the others.
+        fixed = {
+            k for k in multi_word
+            if largest[k] * available < smallest[k] * desired
+        }
+        if fixed:
+          available -= sum(smallest[k] for k in fixed)
+          multi_word = [k for k in multi_word if k not in fixed]
+          continue
 
-      # Scale up the space we give each wrapped column.
-      # Proportional to its size relative to 'desired_width' for all columns.
-      # Rinse and repeat if we changed the wrap list in this iteration.
-      # Once done we will have a list of columns that definitely need wrapping.
-      done = False
-      while not done:
-        done = True
-        for key in multi_word:
-          # If we scale past the desired width for this particular column,
-          # then give it its desired width and remove it from the wrapped list.
-          if largest[key] <= round(
-              (largest[key] / float(desired_width)) * spare_width
-          ):
-            smallest[key] = largest[key]
-            multi_word.remove(key)
-            spare_width -= smallest[key]
-            desired_width -= largest[key]
-            done = False
-          # If we scale below the minimum width for this particular column,
-          # then leave it at its minimum and remove it from the wrapped list.
-          elif smallest[key] >= round(
-              (largest[key] / float(desired_width)) * spare_width
-          ):
-            multi_word.remove(key)
-            spare_width -= smallest[key]
-            desired_width -= largest[key]
-            done = False
-
-      # Repeat the scaling algorithm with the final wrap list.
-      # This time we assign the extra column space by increasing 'smallest'.
-      for key in multi_word:
-        smallest[key] = int(
-            round((largest[key] / float(desired_width)) * spare_width)
-        )
+        # Rounding each column independently can exceed the width. Start
+        # with whole characters, then distribute the remaining characters to
+        # the largest fractions (preserving column order for ties).
+        remainders = {}
+        for k in multi_word:
+          smallest[k], remainders[k] = divmod(largest[k] * available, desired)
+        extra = available - sum(smallest[k] for k in multi_word)
+        for k in sorted(multi_word, key=remainders.get, reverse=True)[:extra]:
+          smallest[k] += 1
+        break
 
     total_width = 0
     row_count = 0
