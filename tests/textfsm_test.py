@@ -19,6 +19,8 @@
 
 import contextlib
 import io
+import os
+import tempfile
 import unittest
 
 import textfsm
@@ -1094,6 +1096,31 @@ class UnitTestMain(unittest.TestCase):
     self.assertIn(
         'textfsm [--help] template [input_file [output_file]]', out.getvalue()
     )
+
+  def testErrors(self):
+    with tempfile.TemporaryDirectory() as tmp:
+      bad = os.path.join(tmp, 'bad.textfsm')
+      with open(bad, 'w') as f:
+        f.write('Value Name (\\S+)\n\nStart\n  ^Hello ${Nme} -> Record\n')
+      strict = os.path.join(tmp, 'strict.textfsm')
+      with open(strict, 'w') as f:
+        f.write('Value Name (\\S+)\n\nStart\n  ^Hello ${Name}\n  ^. -> Error\n')
+      missing = os.path.join(tmp, 'missing.textfsm')
+
+      for args, message in (
+          ([], 'Invalid arguments.\nFor help use --help\n'),
+          ([bad], "Duplicate or invalid variable substitution: '^Hello ${Nme}'."
+                  ' Line: 4.\n'),
+          ([strict, bad], 'State Error raised. Rule Line: 5.'
+                          ' Input Line: Value Name (\\S+)\n'),
+          ([missing], '[Errno 2] No such file or directory: %r\n' % missing),
+      ):
+        with self.subTest(args=args):
+          err = io.StringIO()
+          with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stderr(err):
+              self.assertEqual(2, textfsm.parser.main(['textfsm'] + args))
+          self.assertEqual(message, err.getvalue())
 
 
 if __name__ == '__main__':
