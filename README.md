@@ -22,6 +22,26 @@ licence for the benefit of the wider community.
 
 [**See documentation for more details.**](https://github.com/google/textfsm/wiki/TextFSM)
 
+Parsing large files
+-------------------
+To process a text file one line at a time without keeping all the rows in
+memory, pass a callback to `ParseTextStream`:
+
+```python
+import textfsm
+
+with open('template') as template, open('output.txt') as output:
+    parser = textfsm.TextFSM(template)
+    parser.ParseTextStream(output, print)
+```
+
+The callback receives each row as a list, in input order. With `Fillup`,
+the parser waits until all Fillup fields in a row are non-empty before
+delivering it. This can buffer the entire input if a field never gets a
+value. Pending rows carry over between chunks with `eof=False` and are
+released at `End`, `EOF`, or the final call with `eof=True`. If the callback
+raises, call `Reset` before reusing the parser. This discards pending rows.
+
 Before contributing
 -------------------
 If you are not a Google employee, our lawyers insist that you sign a Contributor

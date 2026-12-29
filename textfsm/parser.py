@@ -25,6 +25,7 @@ parse a specific type of text input, returning a record of values
 for each input entity.
 """
 
+from collections import deque
 import getopt
 import inspect
 import re
@@ -156,7 +157,7 @@ class TextFSMOptions(object):
         value_idx = self.value.fsm.values.index(self.value)
         # Go up the list from the end until we see a filled value.
         # pylint: disable=protected-access
-        for result in reversed(self.value.fsm._result):
+        for result in reversed(self.value.fsm._fillup_records):
           if result[value_idx]:
             # Stop when a record has this column already.
             break
@@ -594,6 +595,12 @@ class TextFSM(object):
     finally:
       template.seek(0)
 
+    self._fillup_indices = tuple(
+        index
+        for index, value in enumerate(self.values)
+        if 'Fillup' in value.OptionNames()
+    )
+
     # Initialise starting data.
     self.Reset()
 
@@ -620,6 +627,8 @@ class TextFSM(object):
 
     # Clear table of results and current record.
     self._result = []
+    self._fillup_records = self._result
+    self._pending = deque()
     self._ClearAllRecord()
 
   @property
@@ -643,8 +652,8 @@ class TextFSM(object):
       if value.name == name:
         return value
 
-  def _AppendRecord(self):
-    """Adds current record to result if well formed."""
+  def _AppendRecord(self, on_record):
+    """Passes the current record to on_record if well formed."""
 
     # If no Values then don't output.
     if not self.values:
@@ -671,7 +680,7 @@ class TextFSM(object):
     while None in cur_record:
       cur_record[cur_record.index(None)] = ''
 
-    self._result.append(cur_record)
+    on_record(cur_record)
     self._ClearRecord()
 
   def _Parse(self, template):
@@ -911,21 +920,72 @@ class TextFSM(object):
       List of Lists.
     """
 
-    lines = []
-    if text:
-      lines = text.splitlines()
+    lines = text.splitlines() if text else ()
+    self._ParseLines(lines, self._result.append, eof)
+    return self._result
 
+  def ParseTextStream(self, lines, on_record, eof=True):
+    """Parses a text stream, delivering completed records in input order.
+
+    Records with Fillup values are buffered until all Fillup values are
+    non-empty, then emitted oldest first. Unresolved records are released at a
+    terminal state or when eof is True. If the callback raises, call Reset
+    before reusing the parser.
+
+    Args:
+      lines: A text file or iterable yielding one line at a time.
+      on_record: A callable accepting each completed row as a list.
+      eof: Set to False to continue parsing with a later call.
+
+    Raises:
+      TypeError: A string was passed instead of lines, or on_record is not
+        callable.
+      TextFSMError: An error occurred within the FSM.
+    """
+    if isinstance(lines, (str, bytes)):
+      raise TypeError('Expected a text file or an iterable of lines.')
+    if not callable(on_record):
+      raise TypeError('on_record must be callable.')
+    # A previous chunk may have terminated the FSM. Still allow implicit EOF
+    # to save a pending record, without reading from the next chunk.
+    if self._cur_state_name in ('End', 'EOF'):
+      lines = ()
+    lines = (line.rstrip('\r\n') for line in lines)
+    if not self._fillup_indices:
+      self._ParseLines(lines, on_record, eof)
+      return
+
+    def flush(final=False):
+      # Fillup stops at a non-empty cell. Only the ready prefix can be
+      # delivered without reordering records or exposing later mutations.
+      while self._pending:
+        row = self._pending[0]
+        if not final and not all(row[i] for i in self._fillup_indices):
+          break
+        on_record(row)
+        self._pending.popleft()
+
+    self._fillup_records = self._pending
+    try:
+      # An assignment can complete older rows even without a Record action.
+      self._ParseLines(lines, self._pending.append, eof, flush)
+      flush(eof or self._cur_state_name in ('End', 'EOF'))
+    finally:
+      self._fillup_records = self._result
+
+  def _ParseLines(self, lines, on_record, eof, after_line=None):
+    """Processes lines until a terminal state or the end of the input."""
     for line in lines:
-      self._CheckLine(line)
+      self._CheckLine(line, on_record)
+      if after_line:
+        after_line()
       if self._cur_state_name in ('End', 'EOF'):
         break
 
     if self._cur_state_name != 'End' and 'EOF' not in self.states and eof:
       # Implicit EOF performs Next.Record operation.
       # Suppressed if Null EOF state is instantiated.
-      self._AppendRecord()
-
-    return self._result
+      self._AppendRecord(on_record)
 
   def ParseTextToDicts(self, text, eof=True):
     """Calls ParseText and turns the result into list of dicts.
@@ -953,11 +1013,12 @@ class TextFSM(object):
 
     return result_dicts
 
-  def _CheckLine(self, line):
+  def _CheckLine(self, line, on_record):
     """Passes the line through each rule until a match is made.
 
     Args:
       line: A string, the current input line.
+      on_record: Callback for each completed row.
     """
     for rule in self._cur_state:
       matched = self._CheckRule(rule, line)
@@ -967,7 +1028,7 @@ class TextFSM(object):
             continue  # Group not part of the matched branch.
           self._AssignVar(matched, name)
 
-        if self._Operations(rule, line):
+        if self._Operations(rule, line, on_record):
           # Not a Continue so check for state transition.
           if rule.new_state:
             if rule.new_state not in ('End', 'EOF'):
@@ -1005,7 +1066,7 @@ class TextFSM(object):
     if self._value is not None:
       self._value.AssignVar(matched.group(value))
 
-  def _Operations(self, rule, line):
+  def _Operations(self, rule, line, on_record):
     """Operators on the data record.
 
     Operators come in two parts and are a '.' separated pair:
@@ -1024,6 +1085,7 @@ class TextFSM(object):
     Args:
       rule: FSMRule object.
       line: A string, the current input line.
+      on_record: Callback for each completed row.
 
     Returns:
       True if state machine should restart state with new line.
@@ -1033,7 +1095,7 @@ class TextFSM(object):
     """
     # First process the Record operators.
     if rule.record_op == 'Record':
-      self._AppendRecord()
+      self._AppendRecord(on_record)
 
     elif rule.record_op == 'Clear':
       # Clear record.
