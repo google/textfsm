@@ -813,6 +813,20 @@ a,b, c, d  # Trim comment
         ' DeviceA  lo0.16384  up     up    127.0.0.1               \n',
         t.FormattedTable(62, columns=['Host', 'Interface', 'Admin', 'Oper', 'Address']))
 
+  def testSortEmptyTable(self):
+    table = texttable.TextTable()
+    table.sort()
+    self.assertEqual(0, table.size)
+
+    table.header = ('a', 'b')
+    table.sort()
+    self.assertEqual(['a', 'b'], table.header.values)
+
+    table.Append(('1', '2'))
+    table.Reset()
+    table.sort(reverse=True)
+    self.assertEqual(0, table.size)
+
   def testSortTable(self):
     # pylint: disable=invalid-name
     def MakeTable():

@@ -433,6 +433,9 @@ class TextTable(object):
       reverse: bool, reverse order of sort.
     """
 
+    if not self.size:
+      return
+
     def _DefaultKey(value):
       """Default key func is to create a list of all fields."""
       result = []
