@@ -264,6 +264,22 @@ class UnitTestTextTable(unittest.TestCase):
     self.assertEqual(t.RowWith('a', '10'), t[2])
     self.assertRaises(IndexError, t.RowWith, 'g', '5')
 
+  def testRowWithHeaderOnly(self):
+    t = texttable.TextTable()
+    t.header = ['a']
+    self.assertIsNone(t.RowWith('a', 'a'))
+    self.assertIsNone(t.RowWith(0, '5'))
+    self.assertRaises(IndexError, t.RowWith, 'g', '5')
+
+  def testRowWithNoHeader(self):
+    t = texttable.TextTable()
+    self.assertRaises(IndexError, t.RowWith, 'g', '5')
+
+  def testRowWithAfterReset(self):
+    t = self.BasicTable()
+    t.Reset()
+    self.assertRaises(IndexError, t.RowWith, 'a', '10')
+
   def testContains(self):
     t = self.BasicTable()
     self.assertIn('a', t)
