@@ -420,6 +420,24 @@ a,b, c, d  # Trim comment
       self.assertEqual(row.row, rownum)
       self.assertEqual(row.table, t)
 
+  def testAddColumnCopiesListDefault(self):
+    for index in (-1, 1):
+      with self.subTest(index=index):
+        t = self.BasicTable()
+        default = [{'name': 'original'}]
+        t.AddColumn('items', default=default, col_index=index)
+        t[1]['items'][0]['name'] = 'changed'
+        self.assertEqual([{'name': 'original'}], t[2]['items'])
+        self.assertEqual([{'name': 'original'}], default)
+
+  def testNewRowCopiesListDefault(self):
+    t = self.BasicTable()
+    default = []
+    row = t.NewRow(default)
+    row['a'].append('changed')
+    self.assertEqual([], row['b'])
+    self.assertEqual([], default)
+
   def testAddColumn(self):
     t = self.BasicTable()
     t.AddColumn('Beer')
