@@ -840,6 +840,17 @@ a,b, c, d  # Trim comment
     self.assertEqual(['eth0', '9000'], table[2].values)
     self.assertEqual(['eth0', 'auto'], table[3].values)
 
+    # Large integers that a float would round to the same value.
+    table = texttable.TextTable()
+    table.header = ('Col1', 'Col2')
+    table.Append(('eth0', '9007199254740993'))
+    table.Append(('eth0', '9007199254740992'))
+    table.Append(('eth0', '1.5'))
+    table.sort()
+    self.assertEqual(['eth0', '1.5'], table[1].values)
+    self.assertEqual(['eth0', '9007199254740992'], table[2].values)
+    self.assertEqual(['eth0', '9007199254740993'], table[3].values)
+
     # List values.
     table = texttable.TextTable()
     table.header = ('Col1', 'Col2')
@@ -884,6 +895,40 @@ a,b, c, d  # Trim comment
     self.assertEqual(['lorem', 'ipsum', 'dolor'], table[1].values)
     self.assertEqual(['ut', 'enim', 'ad'], table[2].values)
     self.assertEqual(['duis', 'aute', 'irure'], table[3].values)
+
+  def testSortTableNativeFloats(self):
+    # Floats assigned to a row are not converted to strings.
+    table = texttable.TextTable()
+    table.header = ('n',)
+    table.Append(('0',))
+    table.Append(('0',))
+    table[1]['n'] = 1.9
+    table[2]['n'] = 1.1
+    table.sort()
+    self.assertEqual([1.1], table[1].values)
+    self.assertEqual([1.9], table[2].values)
+
+  def testSortTableNativeInfinity(self):
+    table = texttable.TextTable()
+    table.header = ('n',)
+    table.Append(('0',))
+    table.Append(('0',))
+    table[1]['n'] = float('inf')
+    table[2]['n'] = 1.0
+    table.sort()
+    self.assertEqual([1.0], table[1].values)
+    self.assertEqual([float('inf')], table[2].values)
+
+  def testSortTableNativeLargeIntegers(self):
+    table = texttable.TextTable()
+    table.header = ('n',)
+    table.Append(('0',))
+    table.Append(('0',))
+    table[1]['n'] = 2**53 + 1
+    table[2]['n'] = 2**53
+    table.sort()
+    self.assertEqual([2**53], table[1].values)
+    self.assertEqual([2**53 + 1], table[2].values)
 
 
 if __name__ == '__main__':
