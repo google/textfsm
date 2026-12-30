@@ -105,6 +105,10 @@ class TerminalTest(unittest.TestCase):
     # A reset without parameters is not counted either.
     text8 = '\033[32mone line\033[m th'
     self.assertEqual(text8, terminal.LineWrap(text8, True))
+    # An empty middle parameter must not split the escape at a wrap boundary.
+    text9 = 'abcdefghij\033[32;;1mkl'
+    self.assertEqual('abcdefghij\033[32;;1mk\nl',
+                     terminal.LineWrap(text9, True))
 
   def testIssue1(self):
     self.assertEqual(10, len(terminal.StripAnsiText('boembabies' '\033[0m')))
