@@ -971,6 +971,22 @@ class UnitTestFSM(unittest.TestCase):
     result = t.ParseText(data)
     self.assertListEqual(result, [['Matching text A']])
 
+  def testTerminalStateAcrossChunks(self):
+    for state, expected in (('End', []), ('EOF', [['Tea']])):
+      with self.subTest(state=state):
+        tplt = (
+            'Value item (.*)\n\n'
+            'Start\n'
+            '  ^last $item -> %s\n'
+            '  ^next $item -> Record\n' % state
+        )
+        t = textfsm.TextFSM(io.StringIO(tplt))
+        self.assertEqual(t.ParseText('last Tea\n', eof=False), [])
+        self.assertEqual(t.ParseText('next Coffee\n'), expected)
+
+        t.Reset()
+        self.assertEqual(t.ParseText('next Coffee\n'), [['Coffee']])
+
   def testInvalidRegexp(self):
 
     tplt = 'Value boo (.$*)\n\nStart\n  ^$boo -> Next\n'

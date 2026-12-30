@@ -972,6 +972,9 @@ class TextFSM(object):
           if rule.new_state:
             if rule.new_state not in ('End', 'EOF'):
               self._cur_state = self.states[rule.new_state]
+            else:
+              # Later chunks must not reuse the previous state's rules.
+              self._cur_state = []
             self._cur_state_name = rule.new_state
           break
 
