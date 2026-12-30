@@ -967,6 +967,12 @@ class TextTable(object):
     Raises:
       IndexError: The specified column does not exist.
     """
+    if not self.size:
+      # Validate the column even when there are no data rows to check.
+      if not self.header:
+        raise IndexError('No such column "%s" in row.' % column)
+      _ = self.header[column]
+      return None
     for row in self._table[1:]:
       if row[column] == value:
         return row
