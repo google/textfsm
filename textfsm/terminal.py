@@ -149,7 +149,7 @@ except (ImportError, ModuleNotFoundError):
   _GetChar = _MSGetChar
 
 # Regular expression to match ANSI/SGR escape sequences.
-sgr_re = re.compile(r'(%s?\033\[\d+(?:;\d+)*m%s?)' % (ANSI_START, ANSI_END))
+sgr_re = re.compile(r'(%s?\033\[\d*(?:;\d*)*m%s?)' % (ANSI_START, ANSI_END))
 
 
 class Error(Exception):
