@@ -452,6 +452,24 @@ a,b, c, d  # Trim comment
         self.assertEqual('new', t[1][column])
         self.assertRaises(texttable.TableError, t.AddColumn, column)
 
+  def testGetAfterInsertingColumnBeforeNumericHeaders(self):
+    t = texttable.TextTable()
+    t.CsvToTable(io.StringIO('Alice,42\n'), header=False)
+    t.AddColumn('source', default='local.csv', col_index=0)
+    row = t[1]
+
+    # The numeric keys remain 0 and 1 even though the positions changed.
+    self.assertEqual(['source', 0, 1], row.header)
+    for column, expected in [
+        (0, 'Alice'), (1, '42'), ('source', 'local.csv'),
+        (2, '42'), (-1, '42'), (slice(1, None), ['Alice', '42']),
+        (3, 'missing'), (-4, 'missing'),
+        ((0, 1, 'absent'), ['Alice', '42', 'missing']),
+        (['source', 0], ['local.csv', 'Alice']),
+    ]:
+      with self.subTest(column=column):
+        self.assertEqual(expected, row.get(column, 'missing'))
+
   def testAddTable(self):
     t = self.BasicTable()
     t2 = self.BasicTable()

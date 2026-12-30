@@ -131,6 +131,8 @@ class Row(dict):
   def get(self, column, default_value=None):
     """Get an item from the Row by column name.
 
+    As in row[column], a matching column key takes precedence over a position.
+
     Args:
       column: Tuple of column names, or a (str) column name, or positional
         column number, 0-indexed.
@@ -139,16 +141,17 @@ class Row(dict):
     Returns:
       A list or string with column value(s) or default_value if not found.
     """
+    # A numeric key can differ from its position after inserting a column.
+    if isinstance(column, int):
+      try:
+        return self._values[self._index.get(column, column)]
+      except (IndexError, KeyError, TypeError, ValueError):
+        pass
     if isinstance(column, (list, tuple)):
       ret = []
       for col in column:
         ret.append(self.get(col, default_value))
       return ret
-    # Perhaps we have a range like '1', ':-1' or '1:'.
-    try:
-      return self._values[column]
-    except (IndexError, TypeError):
-      pass
     try:
       return self[column]
     except IndexError:
