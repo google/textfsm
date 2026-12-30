@@ -38,6 +38,13 @@ class TableError(Error):
   """Error in TextTable."""
 
 
+def _CopyDefault(value):
+  """Give each cell its own mutable data, including nested List records."""
+  if isinstance(value, (list, dict)):
+    return copy.deepcopy(value)
+  return value
+
+
 class Row(dict):
   """Represents a table row. We implement this as an ordered dictionary.
 
@@ -988,11 +995,11 @@ class TextTable(object):
     if col_index == -1:
       self._table[0][column] = column
       for i in range(1, len(self._table)):
-        self._table[i][column] = default
+        self._table[i][column] = _CopyDefault(default)
     else:
       self._table[0].Insert(column, column, col_index)
       for i in range(1, len(self._table)):
-        self._table[i].Insert(column, default, col_index)
+        self._table[i].Insert(column, _CopyDefault(default), col_index)
 
   def Append(self, new_values):
     """Adds a new row (list) to the table.
@@ -1021,7 +1028,7 @@ class TextTable(object):
     newrow.table = self
     headers = self._Header()
     for header in headers:
-      newrow[header] = value
+      newrow[header] = _CopyDefault(value)
     return newrow
 
   def CsvToTable(self, buf, header=True, separator=','):
