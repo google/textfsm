@@ -427,6 +427,9 @@ class TextTable(object):
   def sort(self, cmp=None, key=None, reverse=False):
     """Sorts rows in the texttable.
 
+    By default, numbers sort before text, followed by lists in lexicographic
+    order.
+
     Args:
       cmp: func, non default sort algorithm to use.
       key: func, applied to each element before sorting.
@@ -437,13 +440,15 @@ class TextTable(object):
       """Default key func is to create a list of all fields."""
       result = []
       for key in self.header:
-        # Try sorting as numerical value if possible. Numbers sort before
-        # other values so that mixed columns (e.g. '1500' and 'auto') and
-        # List values can still be compared.
+        cell = value[key]
+        # A List column can contain empty strings after a partial join.
+        if isinstance(cell, list):
+          result.append((2, cell))
+          continue
         try:
-          result.append((0, float(value[key])))
+          result.append((0, float(cell)))
         except (TypeError, ValueError):
-          result.append((1, value[key]))
+          result.append((1, cell))
       return result
 
     key = key or _DefaultKey
