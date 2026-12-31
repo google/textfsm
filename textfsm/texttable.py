@@ -530,8 +530,8 @@ class TextTable(object):
     Raises:
       TableError: Attempt to remove nonexistent or header row.
     """
-    if row == 0 or row > self.size:
-      raise TableError('Attempt to remove header row')
+    if not 1 <= row <= self.size:
+      raise TableError('Attempt to remove nonexistent or header row.')
     new_table = []
     # pylint: disable=E1103
     for t_row in self._table:
