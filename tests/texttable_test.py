@@ -462,6 +462,36 @@ a,b, c, d  # Trim comment
     self.assertEqual(['10', '20', '30'], t3[4].values)
     self.assertEqual(4, t3.size)
 
+  def testExtendCopiesListForEachMatchingRow(self):
+    result = texttable.TextTable()
+    result.header = ['group', 'name']
+    result.Append(['A', 'first'])
+    result.Append(['A', 'second'])
+    lookup = texttable.TextTable()
+    lookup.header = ['group', 'tags']
+    lookup.Append(['A', ['red']])
+
+    result.extend(lookup, keys={'group'})
+    result[1]['tags'].append('blue')
+
+    self.assertEqual(result[1]['tags'], ['red', 'blue'])
+    self.assertEqual(result[2]['tags'], ['red'])
+    self.assertEqual(lookup[1]['tags'], ['red'])
+
+  def testExtendByPositionCopiesNestedValues(self):
+    result = texttable.TextTable()
+    result.header = ['name']
+    result.Append(['first'])
+    source = texttable.TextTable()
+    source.header = ['tags']
+    source.Append([''])
+    source[1]['tags'] = [{'color': 'red'}]
+
+    result.extend(source)
+    result[1]['tags'][0]['color'] = 'blue'
+
+    self.assertEqual(source[1]['tags'], [{'color': 'red'}])
+
   def testExtendTable(self):
     t2 = self.BasicTable()
     t2.AddColumn('Beer')
