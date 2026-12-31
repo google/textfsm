@@ -364,6 +364,22 @@ a,b, c, d  # Trim comment
           self.assertEqual(0, t.header.row)
           self.assertEqual(list(range(1, t.size + 1)), [row.row for row in t])
 
+  def testFormattedTableWithGeneratedHeaders(self):
+    t = texttable.TextTable()
+    t.CsvToTable(io.StringIO('route,up\nport,down\n'), header=False)
+    self.assertEqual(
+        ' 0      1    \n=============\n route  up   \n port   down \n',
+        t.FormattedTable(width=40),
+    )
+    self.assertEqual([0, 1], t.header.values)
+
+  def testLabelValueTableWithGeneratedHeaders(self):
+    t = texttable.TextTable()
+    t.CsvToTable(io.StringIO('route,up\nport,down\n'), header=False)
+    self.assertEqual('# LABEL 0\nroute.1 up\nport.1 down\n', t.LabelValueTable())
+    self.assertEqual('# LABEL 1\nup.0 route\ndown.0 port\n', t.LabelValueTable([1]))
+    self.assertEqual([0, 1], t.header.values)
+
   def testCsvHeaderKeepsZeroRowIndex(self):
     t = texttable.TextTable()
     t.CsvToTable(io.StringIO('a,b\n1,2\n3,4\n'))
