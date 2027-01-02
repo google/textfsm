@@ -96,6 +96,12 @@ class TerminalTest(unittest.TestCase):
     text7 = 'e line \033[5;32;44mthat\033[0m\n is too lon\ng with ansi'
     self.assertEqual(text7, terminal.LineWrap(text6, True))
 
+  def testLineWrapRepeatedColours(self):
+    terminal.shutil.get_terminal_size = lambda: (4, 5)
+    text = '\033[31mab\033[0mcd' * 3
+    expected = '\033[31mab\033[0mcd\033[31m\nab\033[0mcd\033[31m\nab\033[0mcd'
+    self.assertEqual(expected, terminal.LineWrap(text, omit_sgr=True))
+
   def testIssue1(self):
     self.assertEqual(10, len(terminal.StripAnsiText('boembabies' '\033[0m')))
     terminal.shutil.get_terminal_size = lambda: (10, 10)
